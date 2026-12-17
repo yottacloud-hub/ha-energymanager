@@ -1,0 +1,57 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Énergie Maison",
+        "description": "Choisis les capteurs de ton installation. Les prix de ton contrat se règlent ensuite directement sur l'appareil « Énergie Maison ».",
+        "data": {
+          "solar_power": "Production solaire",
+          "grid_power": "Réseau (net)",
+          "grid_invert": "Inverser le signe du réseau",
+          "battery_power": "Batterie (puissance)",
+          "battery_invert": "Inverser le signe de la batterie",
+          "battery_level": "Batterie (niveau %)",
+          "ev_power": "Borne de recharge VE (puissance)"
+        },
+        "data_description": {
+          "solar_power": "Puissance produite par les panneaux (W ou kW). Envoy : « current power production ».",
+          "grid_power": "Puissance échangée avec le réseau : positive quand on achète, négative quand on revend. Envoy : « current net power consumption ».",
+          "grid_invert": "À cocher si ton capteur est positif quand tu revends.",
+          "battery_power": "Positive quand la batterie se décharge dans la maison. Envoy : « current battery discharge ». Facultatif.",
+          "battery_invert": "À cocher si ton capteur est positif quand la batterie se charge.",
+          "battery_level": "Facultatif.",
+          "ev_power": "Facultatif."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Énergie Maison est déjà configurée."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Capteurs sources",
+        "description": "Choisis les capteurs de ton installation. Les prix de ton contrat se règlent ensuite directement sur l'appareil « Énergie Maison ».",
+        "data": {
+          "solar_power": "Production solaire",
+          "grid_power": "Réseau (net)",
+          "grid_invert": "Inverser le signe du réseau",
+          "battery_power": "Batterie (puissance)",
+          "battery_invert": "Inverser le signe de la batterie",
+          "battery_level": "Batterie (niveau %)",
+          "ev_power": "Borne de recharge VE (puissance)"
+        },
+        "data_description": {
+          "solar_power": "Puissance produite par les panneaux (W ou kW). Envoy : « current power production ».",
+          "grid_power": "Puissance échangée avec le réseau : positive quand on achète, négative quand on revend. Envoy : « current net power consumption ».",
+          "grid_invert": "À cocher si ton capteur est positif quand tu revends.",
+          "battery_power": "Positive quand la batterie se décharge dans la maison. Envoy : « current battery discharge ». Facultatif.",
+          "battery_invert": "À cocher si ton capteur est positif quand la batterie se charge.",
+          "battery_level": "Facultatif.",
+          "ev_power": "Facultatif."
+        }
+      }
+    }
+  }
+}

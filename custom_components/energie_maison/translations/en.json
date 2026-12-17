@@ -1,0 +1,57 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Énergie Maison",
+        "description": "Pick the sensors of your installation. Contract prices are then set on the \"Énergie Maison\" device.",
+        "data": {
+          "solar_power": "Solar production",
+          "grid_power": "Grid (net)",
+          "grid_invert": "Invert grid sign",
+          "battery_power": "Battery power",
+          "battery_invert": "Invert battery sign",
+          "battery_level": "Battery level (%)",
+          "ev_power": "EV charger power"
+        },
+        "data_description": {
+          "solar_power": "Power produced by the panels (W or kW). Envoy: \"current power production\".",
+          "grid_power": "Power exchanged with the grid: positive when importing, negative when exporting. Envoy: \"current net power consumption\".",
+          "grid_invert": "Tick if your sensor is positive when exporting.",
+          "battery_power": "Positive when the battery discharges into the house. Envoy: \"current battery discharge\". Optional.",
+          "battery_invert": "Tick if your sensor is positive when charging.",
+          "battery_level": "Optional.",
+          "ev_power": "Optional."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Énergie Maison is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Source sensors",
+        "description": "Pick the sensors of your installation. Contract prices are then set on the \"Énergie Maison\" device.",
+        "data": {
+          "solar_power": "Solar production",
+          "grid_power": "Grid (net)",
+          "grid_invert": "Invert grid sign",
+          "battery_power": "Battery power",
+          "battery_invert": "Invert battery sign",
+          "battery_level": "Battery level (%)",
+          "ev_power": "EV charger power"
+        },
+        "data_description": {
+          "solar_power": "Power produced by the panels (W or kW). Envoy: \"current power production\".",
+          "grid_power": "Power exchanged with the grid: positive when importing, negative when exporting. Envoy: \"current net power consumption\".",
+          "grid_invert": "Tick if your sensor is positive when exporting.",
+          "battery_power": "Positive when the battery discharges into the house. Envoy: \"current battery discharge\". Optional.",
+          "battery_invert": "Tick if your sensor is positive when charging.",
+          "battery_level": "Optional.",
+          "ev_power": "Optional."
+        }
+      }
+    }
+  }
+}

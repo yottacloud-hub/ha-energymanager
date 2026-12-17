@@ -1,0 +1,520 @@
+# =====================================================================
+#  PACKAGE "ÉNERGIE MAISON" — Enphase (solaire + batterie) + borne VE
+#  À placer dans  /config/packages/energie_maison.yaml
+#
+#  AVANT DE L'ACTIVER, 2 rechercher/remplacer à faire dans ce fichier :
+#   1) XXXXXXXXXXXX            -> le numéro de série de ton Envoy
+#      (regarde dans Outils de développement > États, tape "envoy_")
+#   2) sensor.borne_ve_puissance -> l'entité "puissance" de ta borne VE
+#
+#  Ensuite : Outils de développement > YAML > Vérifier la configuration,
+#  puis redémarrer Home Assistant.
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# 1. RÉGLAGES MODIFIABLES DEPUIS LE TABLEAU DE BORD (tarifs, abonnement)
+# ---------------------------------------------------------------------
+input_number:
+  energie_prix_hp:
+    name: Prix kWh Heures Pleines (ou Base)
+    icon: mdi:currency-eur
+    min: 0
+    max: 1
+    step: 0.0001
+    unit_of_measurement: "€/kWh"
+    mode: box
+  energie_prix_hc:
+    name: Prix kWh Heures Creuses
+    icon: mdi:currency-eur
+    min: 0
+    max: 1
+    step: 0.0001
+    unit_of_measurement: "€/kWh"
+    mode: box
+  energie_prix_revente:
+    name: Prix de revente du surplus
+    icon: mdi:cash-plus
+    min: 0
+    max: 1
+    step: 0.0001
+    unit_of_measurement: "€/kWh"
+    mode: box
+  energie_abonnement_mensuel:
+    name: Abonnement mensuel TTC
+    icon: mdi:file-document-outline
+    min: 0
+    max: 100
+    step: 0.01
+    unit_of_measurement: "€"
+    mode: box
+
+input_boolean:
+  energie_hphc_actif:
+    name: Contrat Heures Pleines / Heures Creuses
+    icon: mdi:clock-time-four-outline
+
+input_datetime:
+  energie_hc_debut:
+    name: Début heures creuses
+    has_date: false
+    has_time: true
+  energie_hc_fin:
+    name: Fin heures creuses
+    has_date: false
+    has_time: true
+
+# ---------------------------------------------------------------------
+# 2. CAPTEURS "INSTANTANÉ" (toujours en W, quelle que soit l'unité Envoy)
+# ---------------------------------------------------------------------
+template:
+  - sensor:
+      - name: "Énergie - Puissance solaire"
+        unique_id: energie_puissance_solaire
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        icon: mdi:solar-power-variant
+        state: >
+          {% set e = 'sensor.envoy_XXXXXXXXXXXX_current_power_production' %}
+          {% set v = states(e) | float(0) %}
+          {% set u = state_attr(e, 'unit_of_measurement') %}
+          {{ ([v * 1000 if u == 'kW' else v, 0] | max) | round(0) }}
+
+      - name: "Énergie - Puissance réseau nette"
+        unique_id: energie_puissance_reseau_nette
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        icon: mdi:transmission-tower
+        # positif = on achète au réseau, négatif = on injecte
+        state: >
+          {% set e = 'sensor.envoy_XXXXXXXXXXXX_current_net_power_consumption' %}
+          {% set v = states(e) | float(0) %}
+          {% set u = state_attr(e, 'unit_of_measurement') %}
+          {{ (v * 1000 if u == 'kW' else v) | round(0) }}
+
+      - name: "Énergie - Puissance batterie"
+        unique_id: energie_puissance_batterie
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        icon: mdi:home-battery
+        # positif = la batterie se décharge (alimente la maison), négatif = elle se charge
+        state: >
+          {% set e = 'sensor.envoy_XXXXXXXXXXXX_current_battery_discharge' %}
+          {% set v = states(e) | float(0) %}
+          {% set u = state_attr(e, 'unit_of_measurement') %}
+          {{ (v * 1000 if u == 'kW' else v) | round(0) }}
+
+      - name: "Énergie - Puissance import"
+        unique_id: energie_puissance_import
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        icon: mdi:transmission-tower-import
+        state: "{{ [states('sensor.energie_puissance_reseau_nette') | float(0), 0] | max }}"
+
+      - name: "Énergie - Puissance export"
+        unique_id: energie_puissance_export
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        icon: mdi:transmission-tower-export
+        state: "{{ [0 - states('sensor.energie_puissance_reseau_nette') | float(0), 0] | max }}"
+
+      - name: "Énergie - Batterie en charge"
+        unique_id: energie_puissance_batterie_charge
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        icon: mdi:battery-arrow-up
+        state: "{{ [0 - states('sensor.energie_puissance_batterie') | float(0), 0] | max }}"
+
+      - name: "Énergie - Batterie en décharge"
+        unique_id: energie_puissance_batterie_decharge
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        icon: mdi:battery-arrow-down
+        state: "{{ [states('sensor.energie_puissance_batterie') | float(0), 0] | max }}"
+
+      - name: "Énergie - Puissance maison"
+        unique_id: energie_puissance_maison
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        icon: mdi:home-lightning-bolt
+        # Conso réelle = solaire + réseau net + décharge batterie (VE inclus)
+        state: >
+          {{ [ states('sensor.energie_puissance_solaire') | float(0)
+             + states('sensor.energie_puissance_reseau_nette') | float(0)
+             + states('sensor.energie_puissance_batterie') | float(0), 0 ] | max | round(0) }}
+
+      - name: "Énergie - Puissance VE"
+        unique_id: energie_puissance_ve
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        icon: mdi:ev-station
+        state: >
+          {% set e = 'sensor.borne_ve_puissance' %}
+          {% set v = states(e) | float(0) %}
+          {% set u = state_attr(e, 'unit_of_measurement') %}
+          {{ ([v * 1000 if u == 'kW' else v, 0] | max) | round(0) }}
+
+      - name: "Énergie - Consommation maison hors VE"
+        unique_id: energie_puissance_maison_hors_ve
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        icon: mdi:home
+        state: >
+          {{ [ states('sensor.energie_puissance_maison') | float(0)
+             - states('sensor.energie_puissance_ve') | float(0), 0 ] | max | round(0) }}
+
+      - name: "Énergie - Tarif en cours"
+        unique_id: energie_tarif_en_cours
+        icon: mdi:clock-outline
+        state: >
+          {% if is_state('input_boolean.energie_hphc_actif', 'on') %}
+            {% set d = states('input_datetime.energie_hc_debut')[:5] %}
+            {% set f = states('input_datetime.energie_hc_fin')[:5] %}
+            {% set n = now().strftime('%H:%M') %}
+            {% if d <= f %}{{ 'HC' if d <= n < f else 'HP' }}
+            {% else %}{{ 'HC' if (n >= d or n < f) else 'HP' }}{% endif %}
+          {% else %}Base{% endif %}
+
+      - name: "Énergie - Prix actuel"
+        unique_id: energie_prix_actuel
+        unit_of_measurement: "€/kWh"
+        icon: mdi:currency-eur
+        state: >
+          {% if is_state('sensor.energie_tarif_en_cours', 'HC') %}
+            {{ states('input_number.energie_prix_hc') | float(0) }}
+          {% else %}
+            {{ states('input_number.energie_prix_hp') | float(0) }}
+          {% endif %}
+
+      - name: "Énergie - Coût instantané"
+        unique_id: energie_cout_instantane
+        unit_of_measurement: "€/h"
+        state_class: measurement
+        icon: mdi:cash-clock
+        state: >
+          {{ (states('sensor.energie_puissance_import') | float(0) / 1000
+              * states('sensor.energie_prix_actuel') | float(0)) | round(3) }}
+
+      - name: "Énergie - Autonomie instantanée"
+        unique_id: energie_autonomie_instantanee
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:leaf
+        # part de la conso maison qui NE vient PAS du réseau
+        state: >
+          {% set m = states('sensor.energie_puissance_maison') | float(0) %}
+          {% set i = states('sensor.energie_puissance_import') | float(0) %}
+          {{ ((1 - i / m) * 100) | round(0) if m > 0 else 100 }}
+
+
+  # ----- COÛTS (jour / mois / année) + projections -----
+  - sensor:
+      # ---- Achats au réseau -------------------------------------------
+      - name: "Énergie - Coût réseau jour"
+        unique_id: energie_cout_reseau_jour
+        unit_of_measurement: "€"
+        icon: mdi:cash-minus
+        state: >
+          {{ (states('sensor.energie_import_jour_hp') | float(0) * states('input_number.energie_prix_hp') | float(0)
+            + states('sensor.energie_import_jour_hc') | float(0) * states('input_number.energie_prix_hc') | float(0)) | round(2) }}
+      - name: "Énergie - Coût réseau mois"
+        unique_id: energie_cout_reseau_mois
+        unit_of_measurement: "€"
+        icon: mdi:cash-minus
+        state: >
+          {{ (states('sensor.energie_import_mois_hp') | float(0) * states('input_number.energie_prix_hp') | float(0)
+            + states('sensor.energie_import_mois_hc') | float(0) * states('input_number.energie_prix_hc') | float(0)) | round(2) }}
+      - name: "Énergie - Coût réseau année"
+        unique_id: energie_cout_reseau_annee
+        unit_of_measurement: "€"
+        icon: mdi:cash-minus
+        state: >
+          {{ (states('sensor.energie_import_annee_hp') | float(0) * states('input_number.energie_prix_hp') | float(0)
+            + states('sensor.energie_import_annee_hc') | float(0) * states('input_number.energie_prix_hc') | float(0)) | round(2) }}
+
+      # ---- Abonnement au prorata ---------------------------------------
+      - name: "Énergie - Abonnement jour"
+        unique_id: energie_abonnement_jour
+        unit_of_measurement: "€"
+        icon: mdi:file-document-outline
+        state: "{{ (states('input_number.energie_abonnement_mensuel') | float(0) * 12 / 365) | round(2) }}"
+      - name: "Énergie - Abonnement mois"
+        unique_id: energie_abonnement_mois
+        unit_of_measurement: "€"
+        icon: mdi:file-document-outline
+        state: "{{ states('input_number.energie_abonnement_mensuel') | float(0) | round(2) }}"
+      - name: "Énergie - Abonnement année"
+        unique_id: energie_abonnement_annee
+        unit_of_measurement: "€"
+        icon: mdi:file-document-outline
+        # depuis le 1er janvier
+        state: "{{ (states('input_number.energie_abonnement_mensuel') | float(0) * now().month) | round(2) }}"
+
+      # ---- Revente du surplus ------------------------------------------
+      - name: "Énergie - Revente jour"
+        unique_id: energie_revente_jour
+        unit_of_measurement: "€"
+        icon: mdi:cash-plus
+        state: "{{ (states('sensor.energie_export_jour') | float(0) * states('input_number.energie_prix_revente') | float(0)) | round(2) }}"
+      - name: "Énergie - Revente mois"
+        unique_id: energie_revente_mois
+        unit_of_measurement: "€"
+        icon: mdi:cash-plus
+        state: "{{ (states('sensor.energie_export_mois') | float(0) * states('input_number.energie_prix_revente') | float(0)) | round(2) }}"
+      - name: "Énergie - Revente année"
+        unique_id: energie_revente_annee
+        unit_of_measurement: "€"
+        icon: mdi:cash-plus
+        state: "{{ (states('sensor.energie_export_annee') | float(0) * states('input_number.energie_prix_revente') | float(0)) | round(2) }}"
+
+      # ---- Facture nette = réseau + abonnement - revente ---------------
+      - name: "Énergie - Facture nette jour"
+        unique_id: energie_facture_jour
+        unit_of_measurement: "€"
+        icon: mdi:receipt-text
+        state: >
+          {{ (states('sensor.energie_cout_reseau_jour') | float(0) + states('sensor.energie_abonnement_jour') | float(0)
+            - states('sensor.energie_revente_jour') | float(0)) | round(2) }}
+      - name: "Énergie - Facture nette mois"
+        unique_id: energie_facture_mois
+        unit_of_measurement: "€"
+        icon: mdi:receipt-text
+        state: >
+          {{ (states('sensor.energie_cout_reseau_mois') | float(0) + states('sensor.energie_abonnement_mois') | float(0)
+            - states('sensor.energie_revente_mois') | float(0)) | round(2) }}
+      - name: "Énergie - Facture nette année"
+        unique_id: energie_facture_annee
+        unit_of_measurement: "€"
+        icon: mdi:receipt-text
+        state: >
+          {{ (states('sensor.energie_cout_reseau_annee') | float(0) + states('sensor.energie_abonnement_annee') | float(0)
+            - states('sensor.energie_revente_annee') | float(0)) | round(2) }}
+
+      # ---- Économies grâce au solaire + batterie -----------------------
+      # = énergie consommée qui n'a pas été achetée au réseau x prix HP
+      - name: "Énergie - Économies solaire jour"
+        unique_id: energie_economies_jour
+        unit_of_measurement: "€"
+        icon: mdi:piggy-bank
+        state: >
+          {% set auto = states('sensor.energie_maison_jour') | float(0)
+                      - states('sensor.energie_import_jour_hp') | float(0) - states('sensor.energie_import_jour_hc') | float(0) %}
+          {{ ([auto, 0] | max * states('input_number.energie_prix_hp') | float(0)
+             + states('sensor.energie_revente_jour') | float(0)) | round(2) }}
+      - name: "Énergie - Économies solaire mois"
+        unique_id: energie_economies_mois
+        unit_of_measurement: "€"
+        icon: mdi:piggy-bank
+        state: >
+          {% set auto = states('sensor.energie_maison_mois') | float(0)
+                      - states('sensor.energie_import_mois_hp') | float(0) - states('sensor.energie_import_mois_hc') | float(0) %}
+          {{ ([auto, 0] | max * states('input_number.energie_prix_hp') | float(0)
+             + states('sensor.energie_revente_mois') | float(0)) | round(2) }}
+      - name: "Énergie - Économies solaire année"
+        unique_id: energie_economies_annee
+        unit_of_measurement: "€"
+        icon: mdi:piggy-bank
+        state: >
+          {% set auto = states('sensor.energie_maison_annee') | float(0)
+                      - states('sensor.energie_import_annee_hp') | float(0) - states('sensor.energie_import_annee_hc') | float(0) %}
+          {{ ([auto, 0] | max * states('input_number.energie_prix_hp') | float(0)
+             + states('sensor.energie_revente_annee') | float(0)) | round(2) }}
+
+      # ---- Coût estimé de la recharge VE (part venant du réseau) -------
+      - name: "Énergie - Coût VE mois"
+        unique_id: energie_cout_ve_mois
+        unit_of_measurement: "€"
+        icon: mdi:car-electric
+        state: >
+          {% set m = states('sensor.energie_maison_mois') | float(0) %}
+          {% set i = states('sensor.energie_import_mois_hp') | float(0) + states('sensor.energie_import_mois_hc') | float(0) %}
+          {% set c = states('sensor.energie_cout_reseau_mois') | float(0) %}
+          {% set ve = states('sensor.energie_ve_mois') | float(0) %}
+          {{ (ve * (c / m) if m > 0 else 0) | round(2) }}
+
+      # ---- Taux mensuels -------------------------------------------------
+      - name: "Énergie - Autonomie mois"
+        unique_id: energie_autonomie_mois
+        unit_of_measurement: "%"
+        icon: mdi:leaf
+        state: >
+          {% set m = states('sensor.energie_maison_mois') | float(0) %}
+          {% set i = states('sensor.energie_import_mois_hp') | float(0) + states('sensor.energie_import_mois_hc') | float(0) %}
+          {{ ((1 - i / m) * 100) | round(0) if m > 0 else 0 }}
+      - name: "Énergie - Autoconsommation mois"
+        unique_id: energie_autoconsommation_mois
+        unit_of_measurement: "%"
+        icon: mdi:solar-power
+        state: >
+          {% set p = states('sensor.energie_solaire_mois') | float(0) %}
+          {% set e = states('sensor.energie_export_mois') | float(0) %}
+          {{ ((1 - e / p) * 100) | round(0) if p > 0 else 0 }}
+
+      # ---- Projection fin de mois / fin d'année ------------------------
+      - name: "Énergie - Projection facture mois"
+        unique_id: energie_projection_mois
+        unit_of_measurement: "€"
+        icon: mdi:crystal-ball
+        state: >
+          {% set jours_mois = ((now().replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)).day %}
+          {% set ecoule = now().day - 1 + (now().hour * 60 + now().minute) / 1440 %}
+          {% set var = states('sensor.energie_cout_reseau_mois') | float(0) - states('sensor.energie_revente_mois') | float(0) %}
+          {{ (var / ecoule * jours_mois + states('input_number.energie_abonnement_mensuel') | float(0)) | round(2) if ecoule > 0.25 else 'unknown' }}
+      - name: "Énergie - Projection facture année"
+        unique_id: energie_projection_annee
+        unit_of_measurement: "€"
+        icon: mdi:crystal-ball
+        state: >
+          {% set jour = now().strftime('%j') | int %}
+          {% set var = states('sensor.energie_cout_reseau_annee') | float(0) - states('sensor.energie_revente_annee') | float(0) %}
+          {{ (var / jour * 365 + states('input_number.energie_abonnement_mensuel') | float(0) * 12) | round(2) if jour > 1 else 'unknown' }}
+
+# ---------------------------------------------------------------------
+# 3. COMPTEURS D'ÉNERGIE (kWh) — intégration des puissances
+#    (évite les soucis d'unités MWh/Wh des compteurs "lifetime" Envoy)
+# ---------------------------------------------------------------------
+sensor:
+  - platform: integration
+    name: "Énergie - Compteur solaire"
+    unique_id: energie_compteur_solaire
+    source: sensor.energie_puissance_solaire
+    unit_prefix: k
+    unit_time: h
+    method: left
+    round: 3
+    max_sub_interval:
+      minutes: 5
+  - platform: integration
+    name: "Énergie - Compteur import"
+    unique_id: energie_compteur_import
+    source: sensor.energie_puissance_import
+    unit_prefix: k
+    unit_time: h
+    method: left
+    round: 3
+    max_sub_interval:
+      minutes: 5
+  - platform: integration
+    name: "Énergie - Compteur export"
+    unique_id: energie_compteur_export
+    source: sensor.energie_puissance_export
+    unit_prefix: k
+    unit_time: h
+    method: left
+    round: 3
+    max_sub_interval:
+      minutes: 5
+  - platform: integration
+    name: "Énergie - Compteur maison"
+    unique_id: energie_compteur_maison
+    source: sensor.energie_puissance_maison
+    unit_prefix: k
+    unit_time: h
+    method: left
+    round: 3
+    max_sub_interval:
+      minutes: 5
+  - platform: integration
+    name: "Énergie - Compteur VE"
+    unique_id: energie_compteur_ve
+    source: sensor.energie_puissance_ve
+    unit_prefix: k
+    unit_time: h
+    method: left
+    round: 3
+    max_sub_interval:
+      minutes: 5
+  - platform: integration
+    name: "Énergie - Compteur batterie charge"
+    unique_id: energie_compteur_batterie_charge
+    source: sensor.energie_batterie_en_charge
+    unit_prefix: k
+    unit_time: h
+    method: left
+    round: 3
+    max_sub_interval:
+      minutes: 5
+  - platform: integration
+    name: "Énergie - Compteur batterie décharge"
+    unique_id: energie_compteur_batterie_decharge
+    source: sensor.energie_batterie_en_decharge
+    unit_prefix: k
+    unit_time: h
+    method: left
+    round: 3
+    max_sub_interval:
+      minutes: 5
+
+# ---------------------------------------------------------------------
+# 4. COMPTEURS JOUR / MOIS / ANNÉE
+#    L'import réseau est séparé en HP / HC (si HP/HC désactivé, tout va en HP)
+# ---------------------------------------------------------------------
+utility_meter:
+  energie_import_jour:
+    source: sensor.energie_compteur_import
+    cycle: daily
+    tariffs: [hp, hc]
+  energie_import_mois:
+    source: sensor.energie_compteur_import
+    cycle: monthly
+    tariffs: [hp, hc]
+  energie_import_annee:
+    source: sensor.energie_compteur_import
+    cycle: yearly
+    tariffs: [hp, hc]
+
+  energie_export_jour:   {  source: sensor.energie_compteur_export, cycle: daily}
+  energie_export_mois:   {  source: sensor.energie_compteur_export, cycle: monthly}
+  energie_export_annee:  { source: sensor.energie_compteur_export, cycle: yearly}
+
+  energie_solaire_jour:  { source: sensor.energie_compteur_solaire, cycle: daily}
+  energie_solaire_mois:  { source: sensor.energie_compteur_solaire, cycle: monthly}
+  energie_solaire_annee: {source: sensor.energie_compteur_solaire, cycle: yearly}
+
+  energie_maison_jour:   {  source: sensor.energie_compteur_maison, cycle: daily}
+  energie_maison_mois:   {  source: sensor.energie_compteur_maison, cycle: monthly}
+  energie_maison_annee:  { source: sensor.energie_compteur_maison, cycle: yearly}
+
+  energie_ve_jour:       {      source: sensor.energie_compteur_ve, cycle: daily}
+  energie_ve_mois:       {      source: sensor.energie_compteur_ve, cycle: monthly}
+  energie_ve_annee:      {     source: sensor.energie_compteur_ve, cycle: yearly}
+
+# ---------------------------------------------------------------------
+# 5. BASCULE AUTOMATIQUE HP / HC
+# ---------------------------------------------------------------------
+automation:
+  - id: energie_bascule_hp_hc
+    alias: "Énergie - Bascule tarif HP/HC"
+    mode: restart
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: time
+        at: input_datetime.energie_hc_debut
+      - trigger: time
+        at: input_datetime.energie_hc_fin
+      - trigger: state
+        entity_id:
+          - input_boolean.energie_hphc_actif
+          - sensor.energie_tarif_en_cours
+      - trigger: time_pattern
+        minutes: "/15"
+    actions:
+      - action: select.select_option
+        target:
+          entity_id:
+            - select.energie_import_jour
+            - select.energie_import_mois
+            - select.energie_import_annee
+        data:
+          option: "{{ 'hc' if is_state('sensor.energie_tarif_en_cours', 'HC') else 'hp' }}"
+

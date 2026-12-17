@@ -1,0 +1,222 @@
+# =====================================================================
+#  TABLEAU DE BORD "ÉNERGIE" — pour l'intégration Énergie Maison
+#  Paramètres > Tableaux de bord > (ton tableau) > crayon > ⋮
+#  > Éditeur de configuration brute -> tout remplacer par ce contenu.
+#  Uniquement des cartes natives Home Assistant (pas besoin de HACS),
+#  et aucun numéro de série à remplacer.
+# =====================================================================
+title: Énergie
+views:
+  # -------------------------------------------------------------------
+  - title: Maintenant
+    path: maintenant
+    icon: mdi:flash
+    type: sections
+    max_columns: 3
+    sections:
+      # ---- Flux instantané ---------------------------------------------
+      - type: grid
+        cards:
+          - type: heading
+            heading: En ce moment
+            icon: mdi:flash
+          - type: markdown
+            text_only: true
+            content: >
+              {% set s = states('sensor.energie_puissance_solaire') | float(0) %}
+              {% set n = states('sensor.energie_puissance_reseau_nette') | float(0) %}
+              {% set b = states('sensor.energie_puissance_batterie') | float(0) %}
+              {% set m = states('sensor.energie_puissance_maison') | float(0) %}
+              {% set v = states('sensor.energie_puissance_ve') | float(0) %}
+              {% macro kw(w) %}{{ '%.2f' | format(w / 1000) }} kW{% endmacro %}
+              ## ☀️ {{ kw(s) }} → 🏠 {{ kw(m) }}
+
+              {% if n > 30 %}🔌 **Achat réseau : {{ kw(n) }}** ({{ states('sensor.energie_cout_instantane') }} €/h)
+              {% elif n < -30 %}💶 **Revente au réseau : {{ kw(-n) }}**
+              {% else %}⚖️ Réseau à l'équilibre{% endif %}
+
+              {% if b > 30 %}🔋 La batterie alimente la maison : {{ kw(b) }}
+              {% elif b < -30 %}🔋 La batterie se charge : {{ kw(-b) }}
+              {% else %}🔋 Batterie au repos{% endif %} — {{ states('sensor.energie_batterie_niveau') }} %
+
+              {% if v > 50 %}🚗 **Voiture en charge : {{ kw(v) }}**{% endif %}
+
+              Tarif en cours : **{{ states('sensor.energie_tarif_en_cours') }}**
+              ({{ states('sensor.energie_prix_actuel') }} €/kWh)
+          - type: gauge
+            entity: sensor.energie_puissance_solaire
+            name: Solaire
+            unit: W
+            min: 0
+            max: 9000          # ← puissance crête de ton installation
+            needle: true
+            severity: {green: 3000, yellow: 1000, red: 0}
+          - type: gauge
+            entity: sensor.energie_puissance_maison
+            name: Conso maison
+            unit: W
+            min: 0
+            max: 12000
+            needle: true
+          - type: gauge
+            entity: sensor.energie_puissance_reseau_nette
+            name: Réseau (+achat / −vente)
+            unit: W
+            min: -9000
+            max: 9000
+            needle: true
+            segments:
+              - {from: -9000, color: "#43a047"}
+              - {from: 0, color: "#fb8c00"}
+              - {from: 3000, color: "#e53935"}
+          - type: gauge
+            entity: sensor.energie_batterie_niveau
+            name: Batterie
+            min: 0
+            max: 100
+            severity: {green: 50, yellow: 20, red: 0}
+
+      # ---- Détail des puissances ----------------------------------------
+      - type: grid
+        cards:
+          - type: heading
+            heading: Détail
+            icon: mdi:format-list-bulleted
+          - {type: tile, entity: sensor.energie_puissance_solaire, name: Production}
+          - {type: tile, entity: sensor.energie_puissance_maison, name: Conso totale}
+          - {type: tile, entity: sensor.energie_consommation_maison_hors_ve, name: Maison hors VE}
+          - {type: tile, entity: sensor.energie_puissance_ve, name: Borne VE}
+          - {type: tile, entity: sensor.energie_puissance_import, name: Achat réseau}
+          - {type: tile, entity: sensor.energie_puissance_export, name: Revente}
+          - {type: tile, entity: sensor.energie_batterie_en_charge, name: Batt. charge}
+          - {type: tile, entity: sensor.energie_batterie_en_decharge, name: Batt. décharge}
+          - {type: tile, entity: sensor.energie_cout_instantane, name: Coût actuel}
+          - {type: tile, entity: sensor.energie_autonomie_instantanee, name: Autonomie}
+
+      # ---- Courbe du jour ----------------------------------------------
+      - type: grid
+        column_span: 1
+        cards:
+          - type: heading
+            heading: Dernières 24 h
+            icon: mdi:chart-line
+          - type: history-graph
+            hours_to_show: 24
+            entities:
+              - {entity: sensor.energie_puissance_solaire, name: Solaire}
+              - {entity: sensor.energie_puissance_maison, name: Maison}
+              - {entity: sensor.energie_puissance_import, name: Achat}
+              - {entity: sensor.energie_puissance_ve, name: VE}
+          - type: history-graph
+            hours_to_show: 24
+            entities:
+              - {entity: sensor.energie_batterie_niveau, name: Batterie %}
+
+  # -------------------------------------------------------------------
+  - title: Coûts
+    path: couts
+    icon: mdi:currency-eur
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Aujourd'hui
+            icon: mdi:calendar-today
+          - {type: tile, entity: sensor.energie_facture_nette_jour, name: Facture nette, color: red}
+          - {type: tile, entity: sensor.energie_economies_solaire_jour, name: Économisé, color: green}
+          - {type: tile, entity: sensor.energie_cout_reseau_jour, name: Achat réseau}
+          - {type: tile, entity: sensor.energie_revente_jour, name: Revente}
+          - {type: tile, entity: sensor.energie_solaire_jour, name: Produit}
+          - {type: tile, entity: sensor.energie_maison_jour, name: Consommé}
+          - {type: tile, entity: sensor.energie_import_jour_hp, name: Acheté HP}
+          - {type: tile, entity: sensor.energie_import_jour_hc, name: Acheté HC}
+          - {type: tile, entity: sensor.energie_export_jour, name: Revendu}
+          - {type: tile, entity: sensor.energie_ve_jour, name: Voiture}
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Ce mois-ci
+            icon: mdi:calendar-month
+          - {type: tile, entity: sensor.energie_facture_nette_mois, name: Facture nette, color: red}
+          - {type: tile, entity: sensor.energie_projection_facture_mois, name: Projection fin de mois, color: orange}
+          - {type: tile, entity: sensor.energie_economies_solaire_mois, name: Économisé, color: green}
+          - {type: tile, entity: sensor.energie_cout_ve_mois, name: Coût recharge VE}
+          - {type: tile, entity: sensor.energie_cout_reseau_mois, name: Achat réseau}
+          - {type: tile, entity: sensor.energie_revente_mois, name: Revente}
+          - {type: tile, entity: sensor.energie_autonomie_mois, name: Autonomie}
+          - {type: tile, entity: sensor.energie_autoconsommation_mois, name: Autoconsommation}
+          - {type: tile, entity: sensor.energie_solaire_mois, name: Produit}
+          - {type: tile, entity: sensor.energie_maison_mois, name: Consommé}
+          - {type: tile, entity: sensor.energie_ve_mois, name: Voiture}
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Cette année
+            icon: mdi:calendar
+          - {type: tile, entity: sensor.energie_facture_nette_annee, name: Facture nette, color: red}
+          - {type: tile, entity: sensor.energie_projection_facture_annee, name: Projection annuelle, color: orange}
+          - {type: tile, entity: sensor.energie_economies_solaire_annee, name: Économisé, color: green}
+          - {type: tile, entity: sensor.energie_revente_annee, name: Revente}
+          - {type: tile, entity: sensor.energie_solaire_annee, name: Produit}
+          - {type: tile, entity: sensor.energie_maison_annee, name: Consommé}
+          - {type: tile, entity: sensor.energie_export_annee, name: Revendu}
+          - {type: tile, entity: sensor.energie_ve_annee, name: Voiture}
+
+      - type: grid
+        column_span: 3
+        cards:
+          - type: heading
+            heading: Historique
+            icon: mdi:chart-bar
+          - type: statistics-graph
+            title: Énergie par jour (30 j)
+            chart_type: bar
+            period: day
+            days_to_show: 30
+            stat_types: [change]
+            entities:
+              - {entity: sensor.energie_compteur_solaire, name: Solaire}
+              - {entity: sensor.energie_compteur_maison, name: Maison}
+              - {entity: sensor.energie_compteur_import, name: Achat}
+              - {entity: sensor.energie_compteur_ve, name: VE}
+          - type: statistics-graph
+            title: Énergie par mois
+            chart_type: bar
+            period: month
+            days_to_show: 365
+            stat_types: [change]
+            entities:
+              - {entity: sensor.energie_compteur_solaire, name: Solaire}
+              - {entity: sensor.energie_compteur_maison, name: Maison}
+              - {entity: sensor.energie_compteur_import, name: Achat}
+              - {entity: sensor.energie_compteur_export, name: Revente}
+
+  # -------------------------------------------------------------------
+  - title: Réglages
+    path: reglages
+    icon: mdi:cog
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Mon contrat d'électricité
+            icon: mdi:file-document-edit
+          - type: entities
+            entities:
+              - number.energie_abonnement_mensuel
+              - switch.energie_hphc_actif
+              - number.energie_prix_hp
+              - number.energie_prix_hc
+              - time.energie_hc_debut
+              - time.energie_hc_fin
+              - number.energie_prix_revente
+          - type: markdown
+            content: >
+              Les coûts sont calculés avec les prix saisis ici, au moment où
+              l'électricité est consommée. Si tu changes de tarif, seule la
+              consommation qui suit est comptée au nouveau prix.
