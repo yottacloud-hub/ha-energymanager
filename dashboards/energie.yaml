@@ -45,7 +45,7 @@ views:
               ({{ states('sensor.energie_prix_actuel') }} €/kWh)
           - type: gauge
             entity: sensor.energie_puissance_solaire
-            name: Solaire
+            name: Production solaire
             unit: W
             min: 0
             max: 9000          # ← puissance crête de ton installation
@@ -59,16 +59,24 @@ views:
             max: 12000
             needle: true
           - type: gauge
-            entity: sensor.energie_puissance_reseau_nette
-            name: Réseau (+achat / −vente)
+            entity: sensor.energie_puissance_import
+            name: Achat au réseau
             unit: W
-            min: -9000
+            min: 0
             max: 9000
             needle: true
             segments:
-              - {from: -9000, color: "#43a047"}
               - {from: 0, color: "#fb8c00"}
               - {from: 3000, color: "#e53935"}
+          - type: gauge
+            entity: sensor.energie_puissance_export
+            name: Revente au réseau
+            unit: W
+            min: 0
+            max: 9000          # ← puissance crête de ton installation
+            needle: true
+            segments:
+              - {from: 0, color: "#43a047"}
           - type: gauge
             entity: sensor.energie_batterie_niveau
             name: Batterie
