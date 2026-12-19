@@ -32,7 +32,7 @@ views:
               ## ☀️ {{ kw(s) }} → 🏠 {{ kw(m) }}
 
               {% if n > 30 %}🔌 **Achat réseau : {{ kw(n) }}** ({{ states('sensor.energie_cout_instantane') }} €/h)
-              {% elif n < -30 %}💶 **Revente au réseau : {{ kw(-n) }}**
+              {% elif n < -30 %}↩️ **Rejet sur le réseau : {{ kw(-n) }}**
               {% else %}⚖️ Réseau à l'équilibre{% endif %}
 
               {% if b > 30 %}🔋 La batterie alimente la maison : {{ kw(b) }}
@@ -70,7 +70,7 @@ views:
               - {from: 3000, color: "#e53935"}
           - type: gauge
             entity: sensor.energie_puissance_export
-            name: Revente au réseau
+            name: Rejet sur le réseau
             unit: W
             min: 0
             max: 9000          # ← puissance crête de ton installation
@@ -95,7 +95,7 @@ views:
           - {type: tile, entity: sensor.energie_consommation_maison_hors_ve, name: Maison hors VE}
           - {type: tile, entity: sensor.energie_puissance_ve, name: Borne VE}
           - {type: tile, entity: sensor.energie_puissance_import, name: Achat réseau}
-          - {type: tile, entity: sensor.energie_puissance_export, name: Revente}
+          - {type: tile, entity: sensor.energie_puissance_export, name: Rejet réseau}
           - {type: tile, entity: sensor.energie_batterie_en_charge, name: Batt. charge}
           - {type: tile, entity: sensor.energie_batterie_en_decharge, name: Batt. décharge}
           - {type: tile, entity: sensor.energie_cout_instantane, name: Coût actuel}
@@ -135,12 +135,11 @@ views:
           - {type: tile, entity: sensor.energie_facture_nette_jour, name: Facture nette, color: red}
           - {type: tile, entity: sensor.energie_economies_solaire_jour, name: Économisé, color: green}
           - {type: tile, entity: sensor.energie_cout_reseau_jour, name: Achat réseau}
-          - {type: tile, entity: sensor.energie_revente_jour, name: Revente}
           - {type: tile, entity: sensor.energie_solaire_jour, name: Produit}
           - {type: tile, entity: sensor.energie_maison_jour, name: Consommé}
           - {type: tile, entity: sensor.energie_import_jour_hp, name: Acheté HP}
           - {type: tile, entity: sensor.energie_import_jour_hc, name: Acheté HC}
-          - {type: tile, entity: sensor.energie_export_jour, name: Revendu}
+          - {type: tile, entity: sensor.energie_export_jour, name: Rejeté}
           - {type: tile, entity: sensor.energie_ve_jour, name: Voiture}
 
       - type: grid
@@ -153,7 +152,7 @@ views:
           - {type: tile, entity: sensor.energie_economies_solaire_mois, name: Économisé, color: green}
           - {type: tile, entity: sensor.energie_cout_ve_mois, name: Coût recharge VE}
           - {type: tile, entity: sensor.energie_cout_reseau_mois, name: Achat réseau}
-          - {type: tile, entity: sensor.energie_revente_mois, name: Revente}
+          - {type: tile, entity: sensor.energie_export_mois, name: Rejeté}
           - {type: tile, entity: sensor.energie_autonomie_mois, name: Autonomie}
           - {type: tile, entity: sensor.energie_autoconsommation_mois, name: Autoconsommation}
           - {type: tile, entity: sensor.energie_solaire_mois, name: Produit}
@@ -168,10 +167,9 @@ views:
           - {type: tile, entity: sensor.energie_facture_nette_annee, name: Facture nette, color: red}
           - {type: tile, entity: sensor.energie_projection_facture_annee, name: Projection annuelle, color: orange}
           - {type: tile, entity: sensor.energie_economies_solaire_annee, name: Économisé, color: green}
-          - {type: tile, entity: sensor.energie_revente_annee, name: Revente}
           - {type: tile, entity: sensor.energie_solaire_annee, name: Produit}
           - {type: tile, entity: sensor.energie_maison_annee, name: Consommé}
-          - {type: tile, entity: sensor.energie_export_annee, name: Revendu}
+          - {type: tile, entity: sensor.energie_export_annee, name: Rejeté}
           - {type: tile, entity: sensor.energie_ve_annee, name: Voiture}
 
       - type: grid
@@ -201,7 +199,7 @@ views:
               - {entity: sensor.energie_compteur_solaire, name: Solaire}
               - {entity: sensor.energie_compteur_maison, name: Maison}
               - {entity: sensor.energie_compteur_import, name: Achat}
-              - {entity: sensor.energie_compteur_export, name: Revente}
+              - {entity: sensor.energie_compteur_export, name: Rejet}
 
   # -------------------------------------------------------------------
   - title: Réglages
@@ -222,7 +220,6 @@ views:
               - number.energie_prix_hc
               - time.energie_hc_debut
               - time.energie_hc_fin
-              - number.energie_prix_revente
           - type: markdown
             content: >
               Les coûts sont calculés avec les prix saisis ici, au moment où
