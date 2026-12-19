@@ -58,25 +58,78 @@ views:
             min: 0
             max: 12000
             needle: true
-          - type: gauge
-            entity: sensor.energie_puissance_import
-            name: Achat au réseau
-            unit: W
-            min: 0
-            max: 9000
-            needle: true
-            segments:
-              - {from: 0, color: "#fb8c00"}
-              - {from: 3000, color: "#e53935"}
-          - type: gauge
-            entity: sensor.energie_puissance_export
-            name: Rejet sur le réseau
-            unit: W
-            min: 0
-            max: 9000          # ← puissance crête de ton installation
-            needle: true
-            segments:
-              - {from: 0, color: "#43a047"}
+          # -- Réseau : une seule jauge, qui change selon la situation --------
+          #    (en dessous de 30 W, on considère le réseau à l'équilibre :
+          #     quand la batterie absorbe le surplus, l'Envoy laisse souvent
+          #     passer quelques watts qui ne sont pas un vrai rejet)
+          - type: conditional
+            conditions:
+              - {condition: numeric_state, entity: sensor.energie_puissance_import, above: 30}
+            card:
+              type: gauge
+              entity: sensor.energie_puissance_import
+              name: Achat au réseau
+              unit: W
+              min: 0
+              max: 9000
+              needle: true
+              segments:
+                - {from: 0, color: "#fb8c00"}
+                - {from: 3000, color: "#e53935"}
+          - type: conditional
+            conditions:
+              - {condition: numeric_state, entity: sensor.energie_puissance_export, above: 30}
+            card:
+              type: gauge
+              entity: sensor.energie_puissance_export
+              name: Rejet sur le réseau
+              unit: W
+              min: 0
+              max: 9000          # ← puissance crête de ton installation
+              needle: true
+              segments:
+                - {from: 0, color: "#43a047"}
+          - type: conditional
+            conditions:
+              - {condition: numeric_state, entity: sensor.energie_puissance_import, below: 30.01}
+              - {condition: numeric_state, entity: sensor.energie_puissance_export, below: 30.01}
+            card:
+              type: gauge
+              entity: sensor.energie_puissance_reseau_nette
+              name: Réseau à l'équilibre
+              unit: W
+              min: -500
+              max: 500
+              needle: true
+              segments:
+                - {from: -500, color: "#9e9e9e"}
+          # -- Batterie : recharge ou décharge, selon le sens -----------------
+          - type: conditional
+            conditions:
+              - {condition: numeric_state, entity: sensor.energie_batterie_en_charge, above: 30}
+            card:
+              type: gauge
+              entity: sensor.energie_batterie_en_charge
+              name: Recharge batterie
+              unit: W
+              min: 0
+              max: 5000          # ← puissance max de ta batterie
+              needle: true
+              segments:
+                - {from: 0, color: "#1e88e5"}
+          - type: conditional
+            conditions:
+              - {condition: numeric_state, entity: sensor.energie_batterie_en_decharge, above: 30}
+            card:
+              type: gauge
+              entity: sensor.energie_batterie_en_decharge
+              name: Décharge batterie
+              unit: W
+              min: 0
+              max: 5000          # ← puissance max de ta batterie
+              needle: true
+              segments:
+                - {from: 0, color: "#8e24aa"}
           - type: gauge
             entity: sensor.energie_batterie_niveau
             name: Batterie
