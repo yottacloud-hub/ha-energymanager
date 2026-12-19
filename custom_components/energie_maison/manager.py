@@ -167,3 +167,11 @@ class EnergyManager:
         self.engine.update(now)  # clôture l'intervalle au prix précédent
         setattr(self.engine.settings, name, value)
         self._refresh(now)
+
+    @callback
+    def reset_counters(self) -> None:
+        """Repart de zéro (ex. après correction d'un capteur source)."""
+        now = dt_util.now()
+        self.engine.reset_counters(now)
+        _LOGGER.warning("Énergie Maison : compteurs remis à zéro")
+        self._refresh(now)

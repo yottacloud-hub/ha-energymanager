@@ -220,6 +220,14 @@ class EnergyEngine:
             engine.periods[p] = {"key": b.get("key"), "values": bucket}
         return engine
 
+    def reset_counters(self, now: datetime) -> None:
+        """Remet tous les compteurs (kWh et €) à zéro. Les réglages du
+        contrat sont conservés."""
+        self.totals = {k: 0.0 for k in ENERGY_KEYS}
+        self.periods = {}
+        self.roll_periods(now)
+        self.last_update = now
+
     # ------------------------------------------------------------------
     # Périodes
     # ------------------------------------------------------------------

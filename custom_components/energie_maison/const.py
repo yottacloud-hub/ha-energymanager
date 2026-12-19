@@ -20,4 +20,4 @@ STORAGE_VERSION = 1
 SAVE_DELAY = 60  # s
 UPDATE_INTERVAL = 30  # s
 
-PLATFORMS = ["sensor", "number", "switch", "time"]
+PLATFORMS = ["sensor", "number", "switch", "time", "button"]

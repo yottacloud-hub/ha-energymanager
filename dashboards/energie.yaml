@@ -273,6 +273,20 @@ views:
               - number.energie_prix_hc
               - time.energie_hc_debut
               - time.energie_hc_fin
+          - type: button
+            name: Remettre les compteurs à zéro
+            icon: mdi:restart
+            entity: button.energie_remise_a_zero_compteurs
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.energie_remise_a_zero_compteurs
+              confirmation:
+                text: >-
+                  Remettre à zéro tous les compteurs (kWh et €) du jour, du mois,
+                  de l'année et les cumuls ? Les prix du contrat sont conservés.
           - type: markdown
             content: >
               Les coûts sont calculés avec les prix saisis ici, au moment où

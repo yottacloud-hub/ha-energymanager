@@ -93,3 +93,23 @@ async def test_single_instance_and_unload(hass: HomeAssistant) -> None:
     )
     assert result["type"] is FlowResultType.ABORT
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_reset_button(hass: HomeAssistant, freezer) -> None:
+    await _setup(hass)
+    freezer.tick(timedelta(minutes=5))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert float(hass.states.get("sensor.energie_compteur_solaire").state) > 0
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": "number.energie_prix_hp", "value": 0.2},
+        blocking=True,
+    )
+    await hass.services.async_call(
+        "button", "press", {"entity_id": "button.energie_remise_a_zero_compteurs"},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert float(hass.states.get("sensor.energie_compteur_solaire").state) == 0
+    assert float(hass.states.get("sensor.energie_maison_mois").state) == 0
+    assert float(hass.states.get("number.energie_prix_hp").state) == 0.2

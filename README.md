@@ -66,6 +66,7 @@ Toutes commencent par `energie_`, comme dans l'ancien package : les cartes exist
 - **Par période**, `_jour`, `_mois` et `_annee` : `solaire`, `maison`, `import` (+ `_hp`/`_hc`), `export`, `ve`, `cout_reseau`, `revente`, `abonnement`, `facture_nette`, `economies_solaire`, `cout_ve`, `autonomie`, `autoconsommation`
 - **Projections** : `projection_facture_mois`, `projection_facture_annee`
 - **Réglages** : `number.energie_prix_hp`, `number.energie_prix_hc`, `number.energie_prix_revente`, `number.energie_abonnement_mensuel`, `switch.energie_hphc_actif`, `time.energie_hc_debut`, `time.energie_hc_fin`
+- **Remise à zéro** : `button.energie_remise_a_zero_compteurs` remet tous les compteurs (kWh et €) à zéro, par exemple après avoir corrigé un capteur source. Les prix du contrat sont conservés, et l'historique des graphiques de Home Assistant aussi.
 
 ## Comment c'est calculé
 

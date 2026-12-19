@@ -143,3 +143,16 @@ def test_persistence_roundtrip():
     assert clone.totals == e.totals
     assert clone.period("day") == e.period("day")
     assert clone.settings == e.settings
+
+
+def test_reset_counters_keeps_settings():
+    e = EnergyEngine(settings=hphc())
+    e.update(T0, Powers(solar=2000, grid_net=500))
+    run(e, T0, 30)
+    assert e.totals["solar"] > 0
+    e.reset_counters(T0 + timedelta(minutes=30))
+    assert all(v == 0 for v in e.totals.values())
+    assert all(v == 0 for v in e.period("month").values())
+    assert e.settings.price_hp == 0.25
+    run(e, T0 + timedelta(minutes=30), 5)
+    assert e.totals["solar"] == pytest.approx(2 * 5 / 60)
